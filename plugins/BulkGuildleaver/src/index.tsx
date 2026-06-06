@@ -97,7 +97,7 @@ function GuildRow({
   );
 }
 
-export function Settings() {
+function Settings() {
   const currentUser = UserStore.getCurrentUser?.();
   const [selected, setSelected] = React.useState<Record<string, boolean>>({});
   const [busy, setBusy] = React.useState(false);
@@ -212,8 +212,14 @@ export function Settings() {
   );
 }
 
-export const onLoad = () => {};
-export const onUnload = () => {};
+function onLoad() {}
+function onUnload() {}
+
+export default {
+  onLoad,
+  onUnload,
+  settings: Settings,
+};
 
 const styles = RN.StyleSheet.create({
   page: {
