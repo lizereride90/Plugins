@@ -2,6 +2,14 @@
 
 Personal plugins for Bunny/Revenge, the Vendetta-style Discord mobile client mods.
 
+## Site
+
+The GitHub Pages homepage lists every plugin built from `plugins/*` and shows its install link.
+
+```text
+https://lizereride90.github.io/Plugins
+```
+
 ## Plugins
 
 ### BulkGuildleaver
