@@ -1,0 +1,14 @@
+{
+  "name": "BulkGuildleaver",
+  "description": "Leave multiple Discord servers from one settings page.",
+  "authors": [
+    {
+      "name": "raizel",
+      "id": "0"
+    }
+  ],
+  "main": "src/index.tsx",
+  "vendetta": {
+    "icon": "ic_leave_24px"
+  }
+}

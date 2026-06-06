@@ -1,0 +1,24 @@
+# Raizel Plugins
+
+Personal plugins for Bunny/Revenge, the Vendetta-style Discord mobile client mods.
+
+## Plugins
+
+### BulkGuildleaver
+
+Select several servers from the plugin settings page and leave them with one confirmed action.
+
+Install URL when this repo is published with GitHub Pages:
+
+```text
+https://lizereride90.github.io/Plugins/BulkGuildleaver
+```
+
+## Build
+
+```sh
+npm install
+npm run build
+```
+
+The build output is written to `dist/`.
