@@ -25,10 +25,10 @@ https://lizereride90.github.io/Plugins/AskAI
 Usage:
 
 ```text
-/ask setup YOUR_GROQ_API_KEY
+/ask setup key: YOUR_GROQ_API_KEY
+/ask prompt question: your question here
 /ask status
 /ask clear
-/ask your question here
 ```
 
 ### BulkGuildleaver
