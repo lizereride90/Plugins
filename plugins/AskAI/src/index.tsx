@@ -6,6 +6,8 @@ import { showToast } from "@vendetta/ui/toasts";
 const MODEL = "llama-3.1-8b-instant";
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const SUB_COMMAND = 1;
+const CHAT_INPUT = 1;
+const BUILT_IN_TEXT = 1;
 const STRING_OPTION = 3;
 
 type CommandArg = {
@@ -225,6 +227,9 @@ function onLoad() {
     displayName: "ask",
     description: "Ask Groq AI a question.",
     displayDescription: "Ask Groq AI a question.",
+    applicationId: "-1",
+    type: CHAT_INPUT,
+    inputType: BUILT_IN_TEXT,
     options: [
       {
         name: "setup",
