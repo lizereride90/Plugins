@@ -24,22 +24,17 @@ https://lizereride90.github.io/Plugins/AskAI
 
 Setup:
 
-```text
-/ask setup
-```
+1. Open the AskAI wrench/settings page.
+2. Paste your Groq API key.
+3. Press **Save key**.
 
-That opens a key input box. You can also save the key from the plugin wrench/settings page.
-
-Commands:
+Command:
 
 ```text
-/ask setup
-/ask prompt
-/ask status
-/ask clear
+/ask
 ```
 
-`/ask prompt` opens a prompt box, so Discord does not validate or reject your question text.
+`/ask` opens a prompt box. This avoids Discord/Bunny slash option validation entirely.
 
 ### BulkGuildleaver
 

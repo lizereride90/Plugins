@@ -6,14 +6,8 @@ import { showToast } from "@vendetta/ui/toasts";
 
 const MODEL = "llama-3.1-8b-instant";
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
-const SUB_COMMAND = 1;
 const CHAT_INPUT = 1;
 const BUILT_IN_TEXT = 1;
-
-type CommandArg = {
-  name?: string;
-  options?: CommandArg[];
-};
 
 type CommandContext = {
   channel?: { id?: string };
@@ -37,14 +31,6 @@ function getChannelId(ctx: CommandContext) {
   return ctx?.channel?.id ?? ctx?.channelId;
 }
 
-function getAction(args: CommandArg[] | Record<string, string>) {
-  if (Array.isArray(args)) {
-    const subcommand = args.find((arg) => ["setup", "prompt", "status", "clear"].includes(String(arg.name)));
-    return String(subcommand?.name ?? "prompt");
-  }
-
-  return String(args?.action ?? args?.subcommand ?? "prompt");
-}
 
 function reply(ctx: CommandContext, content: string) {
   const channelId = getChannelId(ctx);
@@ -69,7 +55,7 @@ function maskKey(key?: string) {
 async function askGroq(prompt: string) {
   const apiKey = String(storage.groqApiKey ?? "").trim();
   if (!apiKey) {
-    throw new Error("No Groq API key saved. Run /ask setup first.");
+    throw new Error("No Groq API key saved. Open the AskAI wrench/settings page and save your key first.");
   }
 
   const response = await fetch(GROQ_URL, {
@@ -121,14 +107,14 @@ function openSetupBox(ctx?: CommandContext) {
 
       storage.groqApiKey = key;
       showToast("AskAI key saved", 2);
-      if (ctx) reply(ctx, "AskAI setup complete. Use /ask prompt next.");
+      if (ctx) reply(ctx, "AskAI setup complete. Use /ask next.");
     },
   });
 }
 
 function openPromptBox(ctx: CommandContext) {
   if (!getChannelId(ctx)) {
-    showToast("Open /ask prompt inside a channel", 1);
+    showToast("Open /ask inside a channel", 1);
     return;
   }
 
@@ -149,25 +135,7 @@ function openPromptBox(ctx: CommandContext) {
   });
 }
 
-async function runCommand(args: CommandArg[] | Record<string, string>, ctx: CommandContext) {
-  const action = getAction(args);
-
-  if (action === "clear") {
-    delete storage.groqApiKey;
-    reply(ctx, "AskAI Groq API key cleared.");
-    return;
-  }
-
-  if (action === "status") {
-    reply(ctx, `AskAI status: ${maskKey(storage.groqApiKey)}. Model: ${storage.model || MODEL}`);
-    return;
-  }
-
-  if (action === "setup") {
-    openSetupBox(ctx);
-    return;
-  }
-
+async function runCommand(_args: unknown, ctx: CommandContext) {
   openPromptBox(ctx);
 }
 
@@ -192,7 +160,7 @@ function Settings() {
     <RN.ScrollView style={styles.page} contentContainerStyle={styles.content}>
       <RN.Text style={styles.title}>AskAI</RN.Text>
       <RN.Text style={styles.body}>
-        Save your Groq API key here or with /ask setup, then ask questions with /ask prompt.
+        Save your Groq API key here, then run /ask in any channel to open the prompt box.
       </RN.Text>
       <RN.View style={styles.panel}>
         <RN.Text style={styles.label}>Groq key</RN.Text>
@@ -223,7 +191,7 @@ function Settings() {
           <RN.Text style={styles.buttonText}>Clear saved key</RN.Text>
         </RN.TouchableOpacity>
       </RN.View>
-      <RN.Text style={styles.hint}>Commands: /ask setup, /ask prompt, /ask status, /ask clear</RN.Text>
+      <RN.Text style={styles.hint}>Command: /ask</RN.Text>
     </RN.ScrollView>
   );
 }
@@ -237,36 +205,7 @@ function onLoad() {
     applicationId: "-1",
     type: CHAT_INPUT,
     inputType: BUILT_IN_TEXT,
-    options: [
-      {
-        name: "setup",
-        displayName: "setup",
-        description: "Save your Groq API key.",
-        displayDescription: "Save your Groq API key.",
-        type: SUB_COMMAND,
-      },
-      {
-        name: "prompt",
-        displayName: "prompt",
-        description: "Open an AI prompt box.",
-        displayDescription: "Open an AI prompt box.",
-        type: SUB_COMMAND,
-      },
-      {
-        name: "status",
-        displayName: "status",
-        description: "Show saved key status.",
-        displayDescription: "Show saved key status.",
-        type: SUB_COMMAND,
-      },
-      {
-        name: "clear",
-        displayName: "clear",
-        description: "Clear the saved Groq API key.",
-        displayDescription: "Clear the saved Groq API key.",
-        type: SUB_COMMAND,
-      },
-    ],
+    options: [],
     execute: runCommand,
   });
 }
