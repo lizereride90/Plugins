@@ -22,10 +22,16 @@ Install URL:
 https://lizereride90.github.io/Plugins/AskAI
 ```
 
-Usage:
+Setup:
+
+1. Install AskAI.
+2. Open the plugin wrench/settings page.
+3. Paste your Groq API key and save it.
+
+Commands:
 
 ```text
-/ask setup key: YOUR_GROQ_API_KEY
+/ask setup
 /ask prompt question: your question here
 /ask status
 /ask clear

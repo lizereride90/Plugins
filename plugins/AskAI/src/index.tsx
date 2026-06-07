@@ -50,23 +50,20 @@ function parseCommand(args: CommandArg[] | Record<string, string>): ParsedComman
   if (Array.isArray(args)) {
     const subcommand = args.find((arg) => arg.options || ["setup", "prompt", "status", "clear"].includes(String(arg.name)));
 
-    if (subcommand?.name === "setup") {
-      return { action: "setup", value: findValue(subcommand.options, ["key", "api_key", "text"]) };
-    }
+    if (subcommand?.name === "setup") return { action: "setup", value: "" };
+    if (subcommand?.name === "status") return { action: "status", value: "" };
+    if (subcommand?.name === "clear") return { action: "clear", value: "" };
 
     if (subcommand?.name === "prompt") {
       return { action: "prompt", value: findValue(subcommand.options, ["question", "prompt", "text"]) };
     }
-
-    if (subcommand?.name === "status") return { action: "status", value: "" };
-    if (subcommand?.name === "clear") return { action: "clear", value: "" };
 
     const legacyText = findValue(args, ["text", "prompt", "question"]);
     return { action: "prompt", value: legacyText };
   }
 
   const action = String(args?.action ?? args?.subcommand ?? "prompt").trim() || "prompt";
-  const value = String(args?.key ?? args?.question ?? args?.prompt ?? args?.text ?? "").trim();
+  const value = String(args?.question ?? args?.prompt ?? args?.text ?? "").trim();
   return { action, value };
 }
 
@@ -93,7 +90,7 @@ function maskKey(key?: string) {
 async function askGroq(prompt: string) {
   const apiKey = String(storage.groqApiKey ?? "").trim();
   if (!apiKey) {
-    throw new Error("No Groq API key saved. Run `/ask setup` first.");
+    throw new Error("No Groq API key saved. Open AskAI settings with the wrench and save your key first.");
   }
 
   const response = await fetch(GROQ_URL, {
@@ -146,13 +143,7 @@ async function runCommand(args: CommandArg[] | Record<string, string>, ctx: Comm
   }
 
   if (command.action === "setup") {
-    if (!command.value) {
-      reply(ctx, "Use `/ask setup` and paste your Groq API key in the key field.");
-      return;
-    }
-
-    storage.groqApiKey = command.value;
-    reply(ctx, "AskAI setup complete. You can now use `/ask prompt`.");
+    reply(ctx, "Open the AskAI wrench/settings page and paste your Groq API key there. Slash-command fields can reject API key text on some clients.");
     return;
   }
 
@@ -173,22 +164,50 @@ async function runCommand(args: CommandArg[] | Record<string, string>, ctx: Comm
 
 function Settings() {
   const [savedKey, setSavedKey] = React.useState(maskKey(storage.groqApiKey));
+  const [keyInput, setKeyInput] = React.useState("");
+
+  const saveKey = () => {
+    const nextKey = keyInput.trim();
+    if (!nextKey) {
+      showToast("Paste a Groq API key first", 1);
+      return;
+    }
+
+    storage.groqApiKey = nextKey;
+    setSavedKey(maskKey(nextKey));
+    setKeyInput("");
+    showToast("AskAI key saved", 2);
+  };
 
   return (
     <RN.ScrollView style={styles.page} contentContainerStyle={styles.content}>
       <RN.Text style={styles.title}>AskAI</RN.Text>
       <RN.Text style={styles.body}>
-        Use /ask setup once with your Groq API key, then ask questions with /ask prompt.
+        Save your Groq API key here, then use /ask prompt in any channel.
       </RN.Text>
       <RN.View style={styles.panel}>
         <RN.Text style={styles.label}>Groq key</RN.Text>
         <RN.Text style={styles.value}>{savedKey}</RN.Text>
+        <RN.TextInput
+          autoCapitalize="none"
+          autoCorrect={false}
+          placeholder="gsk_..."
+          placeholderTextColor="#777d8a"
+          secureTextEntry={true}
+          style={styles.input}
+          value={keyInput}
+          onChangeText={setKeyInput}
+        />
+        <RN.TouchableOpacity activeOpacity={0.75} style={styles.button} onPress={saveKey}>
+          <RN.Text style={styles.buttonText}>Save key</RN.Text>
+        </RN.TouchableOpacity>
         <RN.TouchableOpacity
           activeOpacity={0.75}
-          style={styles.button}
+          style={[styles.button, styles.clearButton]}
           onPress={() => {
             delete storage.groqApiKey;
             setSavedKey(maskKey(undefined));
+            setKeyInput("");
             showToast("AskAI key cleared", 2);
           }}
         >
@@ -210,19 +229,9 @@ function onLoad() {
       {
         name: "setup",
         displayName: "setup",
-        description: "Save your Groq API key.",
-        displayDescription: "Save your Groq API key.",
+        description: "Show setup instructions.",
+        displayDescription: "Show setup instructions.",
         type: SUB_COMMAND,
-        options: [
-          {
-            name: "key",
-            displayName: "key",
-            description: "Your Groq API key.",
-            displayDescription: "Your Groq API key.",
-            type: STRING_OPTION,
-            required: true,
-          },
-        ],
       },
       {
         name: "prompt",
@@ -310,13 +319,28 @@ const styles = RN.StyleSheet.create({
     fontSize: 15,
     marginBottom: 12,
   },
+  input: {
+    backgroundColor: "#111318",
+    borderColor: "#343741",
+    borderRadius: 8,
+    borderWidth: 1,
+    color: "#f4f4f5",
+    fontSize: 14,
+    marginBottom: 10,
+    minHeight: 44,
+    paddingHorizontal: 12,
+  },
   button: {
     alignItems: "center",
-    backgroundColor: "#ed4245",
+    backgroundColor: "#4f9cff",
     borderRadius: 8,
     minHeight: 42,
     justifyContent: "center",
+    marginTop: 8,
     paddingHorizontal: 14,
+  },
+  clearButton: {
+    backgroundColor: "#ed4245",
   },
   buttonText: {
     color: "#fff",
