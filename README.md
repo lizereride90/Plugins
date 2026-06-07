@@ -12,6 +12,25 @@ https://lizereride90.github.io/Plugins
 
 ## Plugins
 
+### AskAI
+
+Ask Groq AI from Discord with a local `/ask` command.
+
+Install URL:
+
+```text
+https://lizereride90.github.io/Plugins/AskAI
+```
+
+Usage:
+
+```text
+/ask setup YOUR_GROQ_API_KEY
+/ask status
+/ask clear
+/ask your question here
+```
+
 ### BulkGuildleaver
 
 Select several servers from the plugin settings page and leave them with one confirmed action.
