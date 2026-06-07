@@ -1,6 +1,7 @@
 import { React, ReactNative as RN } from "@vendetta/metro/common";
 import { registerCommand, sendBotMessage } from "@vendetta/commands";
 import { storage } from "@vendetta/plugin";
+import { showInputAlert } from "@vendetta/ui/alerts";
 import { showToast } from "@vendetta/ui/toasts";
 
 const MODEL = "llama-3.1-8b-instant";
@@ -8,22 +9,15 @@ const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const SUB_COMMAND = 1;
 const CHAT_INPUT = 1;
 const BUILT_IN_TEXT = 1;
-const STRING_OPTION = 3;
 
 type CommandArg = {
   name?: string;
-  value?: string;
   options?: CommandArg[];
 };
 
 type CommandContext = {
   channel?: { id?: string };
   channelId?: string;
-};
-
-type ParsedCommand = {
-  action: string;
-  value: string;
 };
 
 type GroqResponse = {
@@ -43,30 +37,13 @@ function getChannelId(ctx: CommandContext) {
   return ctx?.channel?.id ?? ctx?.channelId;
 }
 
-function findValue(options: CommandArg[] | undefined, names: string[]) {
-  const picked = options?.find((option) => names.includes(String(option.name)));
-  return String(picked?.value ?? "").trim();
-}
-
-function parseCommand(args: CommandArg[] | Record<string, string>): ParsedCommand {
+function getAction(args: CommandArg[] | Record<string, string>) {
   if (Array.isArray(args)) {
-    const subcommand = args.find((arg) => arg.options || ["setup", "prompt", "status", "clear"].includes(String(arg.name)));
-
-    if (subcommand?.name === "setup") return { action: "setup", value: "" };
-    if (subcommand?.name === "status") return { action: "status", value: "" };
-    if (subcommand?.name === "clear") return { action: "clear", value: "" };
-
-    if (subcommand?.name === "prompt") {
-      return { action: "prompt", value: findValue(subcommand.options, ["question", "prompt", "text"]) };
-    }
-
-    const legacyText = findValue(args, ["text", "prompt", "question"]);
-    return { action: "prompt", value: legacyText };
+    const subcommand = args.find((arg) => ["setup", "prompt", "status", "clear"].includes(String(arg.name)));
+    return String(subcommand?.name ?? "prompt");
   }
 
-  const action = String(args?.action ?? args?.subcommand ?? "prompt").trim() || "prompt";
-  const value = String(args?.question ?? args?.prompt ?? args?.text ?? "").trim();
-  return { action, value };
+  return String(args?.action ?? args?.subcommand ?? "prompt");
 }
 
 function reply(ctx: CommandContext, content: string) {
@@ -92,7 +69,7 @@ function maskKey(key?: string) {
 async function askGroq(prompt: string) {
   const apiKey = String(storage.groqApiKey ?? "").trim();
   if (!apiKey) {
-    throw new Error("No Groq API key saved. Open AskAI settings with the wrench and save your key first.");
+    throw new Error("No Groq API key saved. Run /ask setup first.");
   }
 
   const response = await fetch(GROQ_URL, {
@@ -130,38 +107,68 @@ async function askGroq(prompt: string) {
   return text;
 }
 
-async function runCommand(args: CommandArg[] | Record<string, string>, ctx: CommandContext) {
-  const command = parseCommand(args);
+function openSetupBox(ctx?: CommandContext) {
+  showInputAlert({
+    title: "AskAI setup",
+    placeholder: "gsk_...",
+    initialValue: "",
+    secureTextEntry: true,
+    confirmText: "Save",
+    cancelText: "Cancel",
+    onConfirm: async (input: string) => {
+      const key = input.trim();
+      if (!key) throw new Error("Paste your Groq API key first.");
 
-  if (command.action === "clear") {
+      storage.groqApiKey = key;
+      showToast("AskAI key saved", 2);
+      if (ctx) reply(ctx, "AskAI setup complete. Use /ask prompt next.");
+    },
+  });
+}
+
+function openPromptBox(ctx: CommandContext) {
+  if (!getChannelId(ctx)) {
+    showToast("Open /ask prompt inside a channel", 1);
+    return;
+  }
+
+  showInputAlert({
+    title: "AskAI prompt",
+    placeholder: "Ask anything...",
+    initialValue: "",
+    confirmText: "Ask",
+    cancelText: "Cancel",
+    onConfirm: async (input: string) => {
+      const prompt = input.trim();
+      if (!prompt) throw new Error("Type a question first.");
+
+      reply(ctx, "Thinking...");
+      const answer = await askGroq(prompt);
+      reply(ctx, answer.length > 1900 ? `${answer.slice(0, 1890)}...` : answer);
+    },
+  });
+}
+
+async function runCommand(args: CommandArg[] | Record<string, string>, ctx: CommandContext) {
+  const action = getAction(args);
+
+  if (action === "clear") {
     delete storage.groqApiKey;
     reply(ctx, "AskAI Groq API key cleared.");
     return;
   }
 
-  if (command.action === "status") {
+  if (action === "status") {
     reply(ctx, `AskAI status: ${maskKey(storage.groqApiKey)}. Model: ${storage.model || MODEL}`);
     return;
   }
 
-  if (command.action === "setup") {
-    reply(ctx, "Open the AskAI wrench/settings page and paste your Groq API key there. Slash-command fields can reject API key text on some clients.");
+  if (action === "setup") {
+    openSetupBox(ctx);
     return;
   }
 
-  if (!command.value) {
-    reply(ctx, "Use `/ask prompt` and put your question in the question field.");
-    return;
-  }
-
-  reply(ctx, "Thinking...");
-
-  try {
-    const answer = await askGroq(command.value);
-    reply(ctx, answer.length > 1900 ? `${answer.slice(0, 1890)}...` : answer);
-  } catch (error) {
-    reply(ctx, `AskAI error: ${error instanceof Error ? error.message : String(error)}`);
-  }
+  openPromptBox(ctx);
 }
 
 function Settings() {
@@ -185,7 +192,7 @@ function Settings() {
     <RN.ScrollView style={styles.page} contentContainerStyle={styles.content}>
       <RN.Text style={styles.title}>AskAI</RN.Text>
       <RN.Text style={styles.body}>
-        Save your Groq API key here, then use /ask prompt in any channel.
+        Save your Groq API key here or with /ask setup, then ask questions with /ask prompt.
       </RN.Text>
       <RN.View style={styles.panel}>
         <RN.Text style={styles.label}>Groq key</RN.Text>
@@ -234,26 +241,16 @@ function onLoad() {
       {
         name: "setup",
         displayName: "setup",
-        description: "Show setup instructions.",
-        displayDescription: "Show setup instructions.",
+        description: "Save your Groq API key.",
+        displayDescription: "Save your Groq API key.",
         type: SUB_COMMAND,
       },
       {
         name: "prompt",
         displayName: "prompt",
-        description: "Ask Groq AI something.",
-        displayDescription: "Ask Groq AI something.",
+        description: "Open an AI prompt box.",
+        displayDescription: "Open an AI prompt box.",
         type: SUB_COMMAND,
-        options: [
-          {
-            name: "question",
-            displayName: "question",
-            description: "What you want to ask.",
-            displayDescription: "What you want to ask.",
-            type: STRING_OPTION,
-            required: true,
-          },
-        ],
       },
       {
         name: "status",
