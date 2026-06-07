@@ -1,7 +1,6 @@
 import { React, ReactNative as RN } from "@vendetta/metro/common";
 import { registerCommand, sendBotMessage } from "@vendetta/commands";
 import { storage } from "@vendetta/plugin";
-import { showInputAlert } from "@vendetta/ui/alerts";
 import { showToast } from "@vendetta/ui/toasts";
 
 const MODEL = "llama-3.1-8b-instant";
@@ -31,7 +30,6 @@ function getChannelId(ctx: CommandContext) {
   return ctx?.channel?.id ?? ctx?.channelId;
 }
 
-
 function reply(ctx: CommandContext, content: string) {
   const channelId = getChannelId(ctx);
 
@@ -55,7 +53,7 @@ function maskKey(key?: string) {
 async function askGroq(prompt: string) {
   const apiKey = String(storage.groqApiKey ?? "").trim();
   if (!apiKey) {
-    throw new Error("No Groq API key saved. Open the AskAI wrench/settings page and save your key first.");
+    throw new Error("No Groq API key saved. Open AskAI settings and save your key first.");
   }
 
   const response = await fetch(GROQ_URL, {
@@ -93,55 +91,16 @@ async function askGroq(prompt: string) {
   return text;
 }
 
-function openSetupBox(ctx?: CommandContext) {
-  showInputAlert({
-    title: "AskAI setup",
-    placeholder: "gsk_...",
-    initialValue: "",
-    secureTextEntry: true,
-    confirmText: "Save",
-    cancelText: "Cancel",
-    onConfirm: async (input: string) => {
-      const key = input.trim();
-      if (!key) throw new Error("Paste your Groq API key first.");
-
-      storage.groqApiKey = key;
-      showToast("AskAI key saved", 2);
-      if (ctx) reply(ctx, "AskAI setup complete. Use /ask next.");
-    },
-  });
-}
-
-function openPromptBox(ctx: CommandContext) {
-  if (!getChannelId(ctx)) {
-    showToast("Open /ask inside a channel", 1);
-    return;
-  }
-
-  showInputAlert({
-    title: "AskAI prompt",
-    placeholder: "Ask anything...",
-    initialValue: "",
-    confirmText: "Ask",
-    cancelText: "Cancel",
-    onConfirm: async (input: string) => {
-      const prompt = input.trim();
-      if (!prompt) throw new Error("Type a question first.");
-
-      reply(ctx, "Thinking...");
-      const answer = await askGroq(prompt);
-      reply(ctx, answer.length > 1900 ? `${answer.slice(0, 1890)}...` : answer);
-    },
-  });
-}
-
 async function runCommand(_args: unknown, ctx: CommandContext) {
-  openPromptBox(ctx);
+  reply(ctx, "Open the AskAI wrench/settings page to save your key and ask questions. This build avoids broken slash text fields and alert popups on your client.");
 }
 
 function Settings() {
   const [savedKey, setSavedKey] = React.useState(maskKey(storage.groqApiKey));
   const [keyInput, setKeyInput] = React.useState("");
+  const [prompt, setPrompt] = React.useState("");
+  const [answer, setAnswer] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
 
   const saveKey = () => {
     const nextKey = keyInput.trim();
@@ -156,12 +115,33 @@ function Settings() {
     showToast("AskAI key saved", 2);
   };
 
+  const runAsk = async () => {
+    const nextPrompt = prompt.trim();
+    if (!nextPrompt) {
+      showToast("Type a question first", 1);
+      return;
+    }
+
+    setBusy(true);
+    setAnswer("Thinking...");
+
+    try {
+      const result = await askGroq(nextPrompt);
+      setAnswer(result);
+    } catch (error) {
+      setAnswer(`AskAI error: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <RN.ScrollView style={styles.page} contentContainerStyle={styles.content}>
       <RN.Text style={styles.title}>AskAI</RN.Text>
       <RN.Text style={styles.body}>
-        Save your Groq API key here, then run /ask in any channel to open the prompt box.
+        Save your Groq API key, type a prompt here, then press Ask.
       </RN.Text>
+
       <RN.View style={styles.panel}>
         <RN.Text style={styles.label}>Groq key</RN.Text>
         <RN.Text style={styles.value}>{savedKey}</RN.Text>
@@ -191,7 +171,35 @@ function Settings() {
           <RN.Text style={styles.buttonText}>Clear saved key</RN.Text>
         </RN.TouchableOpacity>
       </RN.View>
-      <RN.Text style={styles.hint}>Command: /ask</RN.Text>
+
+      <RN.View style={styles.panel}>
+        <RN.Text style={styles.label}>Prompt</RN.Text>
+        <RN.TextInput
+          multiline={true}
+          placeholder="Ask anything..."
+          placeholderTextColor="#777d8a"
+          style={[styles.input, styles.promptInput]}
+          value={prompt}
+          onChangeText={setPrompt}
+        />
+        <RN.TouchableOpacity
+          activeOpacity={0.75}
+          disabled={busy}
+          style={[styles.button, busy && styles.disabledButton]}
+          onPress={runAsk}
+        >
+          {busy ? <RN.ActivityIndicator color="#fff" /> : <RN.Text style={styles.buttonText}>Ask</RN.Text>}
+        </RN.TouchableOpacity>
+      </RN.View>
+
+      {answer ? (
+        <RN.View style={styles.panel}>
+          <RN.Text style={styles.label}>Answer</RN.Text>
+          <RN.Text selectable={true} style={styles.answer}>{answer}</RN.Text>
+        </RN.View>
+      ) : null}
+
+      <RN.Text style={styles.hint}>/ask now only shows setup instructions to avoid your client's command validation bug.</RN.Text>
     </RN.ScrollView>
   );
 }
@@ -200,8 +208,8 @@ function onLoad() {
   unregisterCommand = registerCommand({
     name: "ask",
     displayName: "ask",
-    description: "Ask Groq AI a question.",
-    displayDescription: "Ask Groq AI a question.",
+    description: "Open AskAI instructions.",
+    displayDescription: "Open AskAI instructions.",
     applicationId: "-1",
     type: CHAT_INPUT,
     inputType: BUILT_IN_TEXT,
@@ -246,6 +254,7 @@ const styles = RN.StyleSheet.create({
     borderColor: "#343741",
     borderRadius: 8,
     borderWidth: 1,
+    marginBottom: 12,
     padding: 14,
   },
   label: {
@@ -270,6 +279,11 @@ const styles = RN.StyleSheet.create({
     marginBottom: 10,
     minHeight: 44,
     paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  promptInput: {
+    minHeight: 110,
+    textAlignVertical: "top",
   },
   button: {
     alignItems: "center",
@@ -283,15 +297,23 @@ const styles = RN.StyleSheet.create({
   clearButton: {
     backgroundColor: "#ed4245",
   },
+  disabledButton: {
+    opacity: 0.55,
+  },
   buttonText: {
     color: "#fff",
     fontSize: 14,
     fontWeight: "700",
   },
+  answer: {
+    color: "#f4f4f5",
+    fontSize: 14,
+    lineHeight: 20,
+  },
   hint: {
     color: "#8f96a3",
     fontSize: 12,
     lineHeight: 18,
-    marginTop: 12,
+    marginTop: 2,
   },
 });

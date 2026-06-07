@@ -14,7 +14,7 @@ https://lizereride90.github.io/Plugins
 
 ### AskAI
 
-Ask Groq AI from Discord with a local `/ask` command.
+Ask Groq AI from the plugin wrench/settings page.
 
 Install URL:
 
@@ -27,14 +27,9 @@ Setup:
 1. Open the AskAI wrench/settings page.
 2. Paste your Groq API key.
 3. Press **Save key**.
+4. Type a prompt in the prompt box and press **Ask**.
 
-Command:
-
-```text
-/ask
-```
-
-`/ask` opens a prompt box. This avoids Discord/Bunny slash option validation entirely.
+The `/ask` command only shows instructions. This avoids Discord/Bunny slash option validation and alert popup crashes on clients where those APIs are broken.
 
 ### BulkGuildleaver
 
